@@ -66,6 +66,8 @@ They're made by other people and aren't included. Agents use the ones you have a
 
 ## Change it
 
+The landing page is in `site`: plain files, no build step. It isn't installed with the plugin.
+
 The workflow is in `plugin/skills/idea-to-app`. After an edit, run its tests. They use stand-ins and start no agents:
 
 ```sh

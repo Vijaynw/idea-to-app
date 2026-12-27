@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Idea to app: one sentence in, a working iPhone app out</title>
+<meta name="description" content="A workflow for Claude Code. It researches your app idea, asks you once whether to build it, then fourteen agents draw, build and review the app and its website on your own Mac.">
+<meta property="og:title" content="Say the idea. Fourteen agents build the app.">
+<meta property="og:description" content="A workflow for Claude Code that takes one sentence to an iPhone app and its website, and stops to ask you before the build.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://idea-to-app-tau.vercel.app/">
+<meta property="og:image" content="https://idea-to-app-tau.vercel.app/live-screen.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://idea-to-app-tau.vercel.app/">
+<meta name="theme-color" content="#F7F8F6">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#how">Skip to how it works</a>
+<header class="top">
+  <a class="name" href="#top">Idea to app</a>
+  <nav aria-label="Page">
+    <a href="#how">How it works</a><a href="#get">What you get</a><a href="#need">What you need</a><a href="#install">Install</a>
+  </nav>
+</header>
+
+<main id="top">
+<section id="run">
+  <div class="hero" data-stage="0">
+    <h1>Say the idea. Fourteen agents build the app.</h1>
+    <p class="lead">Idea to app is a workflow for Claude Code. It researches your idea, asks you once whether to build it, then makes the iPhone app and its website on your own Mac.</p>
+    <form id="try">
+      <label for="idea">Every idea grows its own drawing. Try yours.</label>
+      <div class="field"><input id="idea" name="idea" maxlength="90" autocomplete="off" spellcheck="false" value="a tea timer that knows how I like each tea"><button>Draw it</button></div>
+      <p class="hint" id="said" role="status">This only draws. Nothing is built, and your words stay in this page.</p>
+    </form>
+  </div>
+
+  <div id="stage"><canvas id="plate" role="img" aria-label="A run drawn as one neuron. The idea is the cell body, each of the fourteen agents is a branch, and the steps to the App Store are segments along the tail."></canvas></div>
+
+  <div id="how">
+    <article data-stage="1">
+      <h2>Three agents look before anyone builds</h2>
+      <p>One checks whether people want it. One studies how similar apps handle the same job. One studies websites. They read real sources and note where each finding came from.</p>
+      <p>If a source is blocked or empty, it goes down as unavailable. Anything that is only a guess is labelled as one.</p>
+    </article>
+    <article data-stage="2">
+      <h2>The planner writes it down, and may say no</h2>
+      <p>You get a short brief: the promise, up to six screens, the widgets, what to leave out, and a verdict. The verdict can be build, build narrower, not yet or walk away.</p>
+    </article>
+    <article data-stage="3">
+      <h2>Then it stops and asks you</h2>
+      <p>The build is the expensive part, so it waits for your yes. This is also where you pick the look, and leave a note for any agent on the build team.</p>
+      <dl class="looks">
+        <div><dt>Quiet</dt><dd>Calm and plain. The type does the work.</dd></div>
+        <div><dt>Character</dt><dd>A character with moods, and big celebrations.</dd></div>
+        <div><dt>Atmosphere</dt><dd>Full-screen scenes, slow motion, few words.</dd></div>
+        <div><dt>Data</dt><dd>One big number, and colour that means something.</dd></div>
+        <div><dt>Loud</dt><dd>Huge type and personality.</dd></div>
+      </dl>
+    </article>
+    <article data-stage="4">
+      <h2>Seven agents build, each with its own part</h2>
+      <dl class="team">
+        <div><dt>Foundation</dt><dd>Theme, data and routes</dd></div>
+        <div><dt>Artist</dt><dd>The icon and pictures, drawn new</dd></div>
+        <div><dt>Main screens</dt><dd>The journey people came for</dd></div>
+        <div><dt>First run</dt><dd>Welcome, settings, empty and error states</dd></div>
+        <div><dt>Website</dt><dd>Landing, support and privacy pages</dd></div>
+        <div><dt>Widget</dt><dd>Home Screen, Lock Screen and live widgets</dd></div>
+        <div><dt>Motion</dt><dd>Movement, glass and haptics</dd></div>
+      </dl>
+      <p>Every file has one owner, so no two agents write over each other.</p>
+    </article>
+    <article data-stage="5">
+      <h2>Two reviewers read it. One fixer repairs it.</h2>
+      <p>One reviewer looks at the design. The other looks for what could break or get the app turned down by the App Store. The fixer works through what they found.</p>
+      <p>Then Claude opens every screen in light and dark, walks the main journey, and sends back anything that looks wrong.</p>
+    </article>
+    <article data-stage="6">
+      <h2>You try it on your own phone</h2>
+      <p>Scan a code and the app opens in Expo Go. Say what you want changed, and try it again. Everything after this is on hold until you say the app is good.</p>
+    </article>
+    <article data-stage="7">
+      <h2>The rest of the way is marked out</h2>
+      <p>TestFlight, store text, pictures, the store page. Each step says who does it: Claude, you, or Claude once you ask. Nothing is uploaded or released until you ask for it.</p>
+    </article>
+  </div>
+</section>
+
+<section class="screen" id="screen">
+  <div class="words">
+    <h2>You can watch the whole thing</h2>
+    <p>Each run opens its own live screen, and it is the same drawing you just scrolled through. Branches ink in as agents work. Press one to see what it was told, what it handed back and the pictures it looked at. Stop the run, resume it, or replay it from the start.</p>
+  </div>
+  <figure>
+    <img src="live-screen.jpg" width="1280" height="800" loading="lazy" alt="The live screen, stopped at the question Build it. Four research and planning branches are inked, the rest are pencil. On the right are the five looks, a Build it button and a Not now button.">
+    <figcaption>The live screen at “Build it?”, with a sample run.</figcaption>
+  </figure>
+</section>
+
+<section class="kinds" id="get">
+  <h2>What you get</h2>
+  <div class="table">
+    <div><h3>An iPhone app</h3><p>Built with Expo, in a new folder on your Mac. The code is yours to change.</p></div>
+    <div><h3>Its widgets</h3><p>For the Home Screen and Lock Screen, with a Live Activity when something in the app runs for a while.</p></div>
+    <div><h3>Its website</h3><p>A landing page, with support and privacy pages, ready to host where you like.</p></div>
+    <div><h3>The brief behind it</h3><p>What was researched, where each finding came from, and what was left out.</p></div>
+  </div>
+</section>
+
+<section class="pair">
+  <div>
+    <h2>What it won’t do</h2>
+    <ul>
+      <li><b>Build before you say yes.</b> Research comes first, then the question.</li>
+      <li><b>Release anything by itself.</b> A yes covers one TestFlight build. The next one is a new question.</li>
+      <li><b>Copy someone’s app.</b> Other apps are studied. Their art, words and logos stay theirs.</li>
+      <li><b>Invent proof.</b> Agents are told to leave out any review, rating or price they can’t trace to a source.</li>
+      <li><b>Sign on your Mac.</b> Expo builds and signs the app, so no signing certificates are made or used on your computer.</li>
+    </ul>
+  </div>
+  <div id="need">
+    <h2>What you need</h2>
+    <ul>
+      <li><b>A Mac with Claude Code, Node 24 and Python 3.</b> Runs use your own plan. The build uses the most, which is why it asks first.</li>
+      <li><b>Codex, signed in with ChatGPT.</b> It draws the icon and pictures.</li>
+      <li><b>Mobbin, connected to Claude.</b> The agents study real app screens there. Without it, you’re asked whether to go on.</li>
+      <li><b>An iPhone with Expo Go.</b> To try the app before any release.</li>
+      <li><b>Expo and Apple developer accounts.</b> Only when you want TestFlight or the App Store.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="end" id="install">
+  <h2>Install it once, then say your idea</h2>
+  <p>Type these in Claude Code, one at a time. Start a new session before the last one.</p>
+  <div class="line"><code>/plugin marketplace add Vijaynw/idea-to-app</code><button type="button">Copy</button></div>
+  <div class="line"><code>/plugin install idea-to-app@idea-to-app</code><button type="button">Copy</button></div>
+  <div class="line"><code id="cmd">/idea-to-app a tea timer that knows how I like each tea</code><button type="button">Copy</button></div>
+  <a class="source" href="https://github.com/Vijaynw/idea-to-app">Read the code on GitHub</a>
+</section>
+</main>
+
+<footer><p>Idea to app is an independent workflow. It isn’t made or endorsed by Anthropic, Apple, Expo, Mobbin or OpenAI.</p></footer>
+<script src="site.js"></script>
+</body>
+</html>
