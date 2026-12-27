@@ -1,0 +1,181 @@
+# Uploads the app to TestFlight and sends updates to App Review, from this Mac. Setup is in README.md.
+require "dotenv"
+require "json"
+
+opt_out_usage # Send no usage data to fastlane.
+skip_docs
+
+brand = JSON.parse(File.read(File.join(__dir__, "../brand.json"), encoding: "UTF-8"))
+app_id = brand["identifier"]
+stop = ->(output) { UI.user_error!(output[/Error: (.*)/, 1] || output) }
+
+before_all do
+  # One key works for every app in the account, so it lives outside the project.
+  Dotenv.load(File.expand_path("~/.appstoreconnect/fastlane.env"))
+  # Without a key, fastlane asks for an Apple ID and saves its password in the Keychain. Stop instead.
+  missing = %w[KEY_ID ISSUER_ID KEY_FILEPATH].map { |name| "APP_STORE_CONNECT_API_KEY_#{name}" }.select { |name| ENV[name].to_s.strip.empty? }
+  UI.user_error!("Fill in #{missing.join(', ')} in ~/.appstoreconnect/fastlane.env. The steps are in README.md.") if missing.any?
+  app_store_connect_api_key
+end
+
+desc "Show the newest TestFlight build. Changes nothing, so use it to test the key"
+lane :check do
+  latest_testflight_build_number(app_identifier: app_id)
+  # With no uploads, fastlane reports build 1 as if there were one.
+  UI.user_error!("The key works, but there's no build in TestFlight yet.") unless lane_context[SharedValues::LATEST_TESTFLIGHT_VERSION]
+end
+
+# Runs Expo's tool in your terminal, signed in to Apple with the key. macOS refuses the Keychain and the signing tools
+# to it and to everything it starts, so nothing here can use them, even by mistake.
+def expo(*command, team:)
+  rules = '(version 1)(allow default)' \
+          '(deny process-exec (literal "/usr/bin/security") (literal "/usr/bin/codesign"))' \
+          "(deny file* (subpath \"#{Dir.home}/Library/Keychains\") (subpath \"/Library/Keychains\"))" \
+          '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc"))'
+  key = {
+    "EXPO_ASC_API_KEY_PATH" => File.expand_path(ENV["APP_STORE_CONNECT_API_KEY_KEY_FILEPATH"]),
+    "EXPO_ASC_KEY_ID" => ENV["APP_STORE_CONNECT_API_KEY_KEY_ID"],
+    "EXPO_ASC_ISSUER_ID" => ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
+    "EXPO_APPLE_TEAM_ID" => team,
+    "EXPO_APPLE_TEAM_TYPE" => "INDIVIDUAL",
+    "EAS_BUILD_NO_EXPO_GO_WARNING" => "true" # Expo Go is only for trying the app out. Store builds don't use it.
+  }
+  system(key, "/usr/bin/sandbox-exec", "-p", rules, "eas", *command, chdir: "..")
+end
+
+desc "Build and sign the app on Expo's Macs and upload it to TestFlight. Nothing is signed on this Mac"
+lane :beta do
+  # STORE_BUILD makes the config stop here if something the store needs is missing.
+  fields = "const { version, ios, plugins = [] } = require('../app.config.js'); " \
+           "JSON.stringify([version, ios.appleTeamId, plugins.flatMap((p) => [p].flat()[0] === 'expo-widgets' ? [p[1]?.groupIdentifier || 'group.' + ios.bundleIdentifier] : [])[0]])"
+  version, team, group = JSON.parse(sh("env", "STORE_BUILD=1", "node", "-p", fields, log: false, error_callback: stop).lines.last)
+  UI.user_error!("Set ios.appleTeamId in app.config.js.") unless team
+  UI.user_error!("Run npm install -g eas-cli first.") unless FastlaneCore::CommandExecutor.which("eas")
+
+  app = Spaceship::ConnectAPI::App.find(app_id)
+  UI.user_error!("Create the app in App Store Connect first, with the bundle ID #{app_id}.") unless app
+  UI.user_error!("Version #{version} is already in the App Store. Raise version in app.config.js.") if version == app.get_live_app_store_version&.version_string
+
+  if brand["easProjectId"].to_s.empty?
+    expo("init", team: team)
+    UI.user_error!("Copy the project ID above into easProjectId in brand.json, then run fastlane beta again.")
+  end
+
+  # Expo can't link an App Group with an API key. Without it the profiles are wrong and signing fails after a long wait.
+  if group
+    ids = [app_id, "#{app_id}.ExpoWidgetsTarget"]
+    ready = Spaceship::ConnectAPI::BundleId.all(includes: "bundleIdCapabilities")
+                                           .select { |id| (id.bundle_id_capabilities || []).any? { |c| c.capability_type == "APP_GROUPS" } }.map(&:identifier)
+    missing = ids - ready
+    if missing.any?
+      UI.user_error!("The widget needs an App Group. At developer.apple.com, under Identifiers, create the group #{group}. " \
+                     "Then open or register #{missing.join(' and ')}, tick App Groups, click Configure, tick that group and save. README.md has the steps.")
+    end
+    UI.important("Apple doesn't say which group is linked. Check once that #{group} is ticked on #{ids.join(' and ')}.")
+  end
+
+  sh("npm", "run", "verify")
+
+  # expo-notifications declares push even for reminders set on the phone. The profile has no push, so signing would fail.
+  # ponytail: skipped when an old ios folder is here, because Expo reads that instead. Expo's Macs make a new one.
+  push = Dir.exist?("../ios") || JSON.parse(File.read("../eas.json", encoding: "UTF-8")).dig("cli", "promptToConfigurePushNotifications")
+  config = push ? "" : sh("npx", "--no-install", "expo", "config", "..", "--type", "introspect", "--json", log: false, error_callback: stop)
+  if config.include?("aps-environment")
+    UI.user_error!("The app declares push notifications. If it only sets reminders on the phone, put ['expo-notifications', { enableRemoteNotifications: false }] in plugins in app.config.js.")
+  end
+
+  # Expo reads the upload settings only from eas.json, so they are there just while it runs.
+  original = File.read("../eas.json", encoding: "UTF-8")
+  settings = JSON.parse(original)
+  settings["submit"]["production"]["ios"].merge!(
+    "ascAppId" => app.id,
+    "ascApiKeyPath" => File.expand_path(ENV["APP_STORE_CONNECT_API_KEY_KEY_FILEPATH"]),
+    "ascApiKeyId" => ENV["APP_STORE_CONNECT_API_KEY_KEY_ID"],
+    "ascApiKeyIssuerId" => ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"]
+  )
+  # Its question about push notifications leads to an Apple ID sign-in. An app that uses push sets this to true in eas.json.
+  cli = (settings["cli"] ||= {})
+  cli["promptToConfigurePushNotifications"] = false unless cli.key?("promptToConfigurePushNotifications")
+  begin
+    File.write("../eas.json", JSON.pretty_generate(settings))
+    sent = expo("build", "--platform", "ios", "--profile", "production", "--auto-submit", "--no-wait", team: team)
+  ensure
+    File.write("../eas.json", original)
+  end
+  UI.user_error!("Expo stopped. The reason is above.") unless sent
+  UI.success("Expo has the project. Follow the build at the link above. Later, fastlane check shows it in TestFlight.")
+end
+
+desc "Make the App Store pictures from the iPhone screenshots in fastlane/captures. Sends nothing"
+lane :shots do
+  UI.success(sh("swift", "shots.swift", log: false, error_callback: stop).strip)
+end
+
+desc "Replace the store page's text and pictures with the files in fastlane/metadata and fastlane/screenshots. Submits nothing"
+lane :page do
+  files = Dir["metadata/**/*.txt"]
+  UI.user_error!("Put the store text in fastlane/metadata/en-US first. README.md lists the files.") if files.empty?
+  limits = { "name" => 30, "subtitle" => 30, "keywords" => 100, "promotional_text" => 170, "description" => 4000 }
+  files.each do |file|
+    text = File.read(file, encoding: "UTF-8").strip
+    limit = limits[File.basename(file, ".txt")]
+    UI.user_error!("#{file} has #{text.length} characters. Apple allows #{limit}.") if limit && text.length > limit
+    UI.user_error!("#{file} still has a blank to fill in: #{text[/\[[^\]]+\]/]}") if text.match?(/\[[^\]]+\]/)
+  end
+  pictures = Dir["screenshots/**/*.{png,jpg,jpeg}"]
+  UI.important("There are no pictures in fastlane/screenshots, so only the text is uploaded.") if pictures.empty?
+
+  version = JSON.parse(sh("node", "-p", "JSON.stringify([require('../app.config.js').version])", log: false).lines.last).first
+  site = brand["siteUrl"].to_s
+  links = site.empty? ? {} : { support_url: { "default" => "#{site}/support" }, privacy_url: { "default" => "#{site}/privacy" } }
+  links.each_value do |link|
+    url = link["default"]
+    UI.user_error!("#{url} doesn't open. Publish that page first.") unless Net::HTTP.get_response(URI(url)).is_a?(Net::HTTPSuccess)
+  end
+
+  live = Spaceship::ConnectAPI::App.find(app_id)&.get_live_app_store_version
+  UI.user_error!("Version #{version} is already in the App Store. Raise version in app.config.js to change its page.") if version == live&.version_string
+  UI.user_error!("Nothing was sent.") unless UI.confirm("Replace the store page of version #{version} with #{files.count} text files and #{pictures.count} pictures?")
+
+  upload_to_app_store(
+    app_identifier: app_id,
+    app_version: version,
+    submit_for_review: false,
+    skip_binary_upload: true,
+    skip_screenshots: pictures.empty?,
+    overwrite_screenshots: pictures.any?,
+    precheck_include_in_app_purchases: false, # fastlane can't check purchases with an API key.
+    force: true, # Skip the HTML preview. fastlane shows it only after it has changed the version.
+    **links
+  )
+end
+
+desc "Send the newest TestFlight build to App Review: fastlane release notes:\"What changed\""
+lane :release do |options|
+  notes = options[:notes].to_s.dup.force_encoding("UTF-8").strip # Without a UTF-8 locale, accents and curly quotes would fail.
+  UI.user_error!('Say what changed: fastlane release notes:"What changed"') if notes.empty?
+
+  # fastlane submits the app version alone. Apple reviews an app's first purchase only together with a version.
+  live = Spaceship::ConnectAPI::App.find(app_id)&.get_live_app_store_version
+  UI.user_error!("Submit the first release in App Store Connect. fastlane can't add an in-app purchase to it.") unless live
+
+  build = latest_testflight_build_number(app_identifier: app_id)
+  version = lane_context[SharedValues::LATEST_TESTFLIGHT_VERSION]
+  UI.user_error!("There's no build in TestFlight yet.") unless version
+  UI.user_error!("Version #{version} is already in the App Store. Raise the app's version and upload a new build.") if version == live.version_string
+  UI.user_error!("Nothing was sent.") unless UI.confirm("Send version #{version} (build #{build}) to App Review?")
+
+  upload_to_app_store(
+    app_identifier: app_id,
+    app_version: version,
+    build_number: build.to_s,
+    release_notes: { "default" => notes },
+    metadata_path: Dir.mktmpdir, # An empty folder, so the store text stays as it is. "fastlane page" changes that.
+    submit_for_review: true,
+    automatic_release: false, # After approval, you release it by hand in App Store Connect.
+    skip_binary_upload: true,
+    skip_screenshots: true,
+    precheck_include_in_app_purchases: false, # fastlane can't check purchases with an API key.
+    force: true # Skip the HTML preview. The question above replaces it.
+  )
+end

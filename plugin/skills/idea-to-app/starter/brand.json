@@ -1,0 +1,11 @@
+{
+  "name": "Tally",
+  "slug": "tally",
+  "easProjectId": "",
+  "identifier": "com.example.tally",
+  "accent": "#c2fa79",
+  "headline": "One tap at a time.",
+  "description": "Count laps, reps or rows without losing your place. Tap to add one, undo a slip or start again. Your count lasts until you close or reload.",
+  "iosUrl": "",
+  "androidUrl": ""
+}

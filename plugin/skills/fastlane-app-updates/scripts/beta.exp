@@ -1,0 +1,14 @@
+#!/usr/bin/expect -f
+# Runs "fastlane beta" and answers Y to the three signing questions that are always safe. Run it from the app's folder:
+#   expect <this skill>/scripts/beta.exp
+# Every other question (revoke a certificate, Apple ID, choose from a list) waits for you: the keyboard stays yours.
+set env(LC_ALL) en_US.UTF-8
+set env(LANG) en_US.UTF-8
+set env(FASTLANE_SKIP_UPDATE_CHECK) 1
+match_max 50000
+set command [expr {[llength $argv] ? $argv : {fastlane beta}}]
+spawn -noecho {*}$command
+catch {stty rows [stty rows] columns [stty columns] < $spawn_out(slave,name)}
+# Send only "y": it submits by itself, and an extra Enter would answer the next question.
+interact -o -nobuffer -re {(Reuse this distribution certificate\?|Generate a new Apple Provisioning Profile\?|reuse the original profile\?)[^?]*\(Y/n\)} { send "y" }
+exit [lindex [wait] 3]

@@ -1,0 +1,32 @@
+# Checks the app, builds and signs it at Expo and uploads it to TestFlight.
+# It starts only when you run it: there is no push or schedule here, so nothing is deployed without you.
+name: TestFlight
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ workflow.filename }}
+  cancel_in_progress: false
+
+jobs:
+  check:
+    name: Check the app
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - run: npm run verify
+  build:
+    name: Build and sign
+    needs: [check]
+    type: build
+    params:
+      platform: ios
+      profile: production
+  upload:
+    name: Upload to TestFlight
+    needs: [build]
+    type: submit
+    params:
+      build_id: ${{ needs.build.outputs.build_id }}
+      profile: production

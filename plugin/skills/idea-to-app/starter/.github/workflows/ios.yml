@@ -1,0 +1,47 @@
+name: iOS TestFlight
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && vars.IOS_AUTO_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check iOS destination
+        run: |
+          node <<'NODE'
+          const app = require('./app.config.js');
+          const id = require('./eas.json').submit.production.ios.ascAppId;
+          if (!app.ios.bundleIdentifier || app.ios.bundleIdentifier.startsWith('com.example.'))
+            throw Error('Set the app identifier in brand.json');
+          if (!app.extra.eas?.projectId)
+            throw Error('Set easProjectId in brand.json');
+          if (typeof id !== 'string' || !/^[1-9][0-9]+$/.test(id))
+            throw Error('Set submit.production.ios.ascAppId in eas.json');
+          NODE
+      - run: npm run verify
+      - name: Build and upload to TestFlight
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          : "${EXPO_TOKEN:?Set the EXPO_TOKEN repository secret}"
+          npx --yes eas-cli@16.24.1 build --platform ios --profile production --non-interactive --auto-submit --wait

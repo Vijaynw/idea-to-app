@@ -1,0 +1,7 @@
+liquidGlass: true
+haptics: true
+auth: false
+apple: false
+google: false
+purchases: false
+analytics: false

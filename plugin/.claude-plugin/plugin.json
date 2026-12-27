@@ -1,0 +1,8 @@
+{
+  "name": "idea-to-app",
+  "description": "One sentence in, a working iPhone app and its website out. A team of agents researches the idea, asks once whether to build it, then draws, builds and reviews it.",
+  "author": { "name": "Vijaynw" },
+  "homepage": "https://idea-to-app-tau.vercel.app",
+  "repository": "https://github.com/Vijaynw/idea-to-app",
+  "license": "MIT"
+}

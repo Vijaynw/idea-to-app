@@ -1,0 +1,14 @@
+{
+  "name": "idea-to-app",
+  "description": "Idea to app: a Claude Code workflow that turns one sentence into an iPhone app and its website",
+  "owner": {
+    "name": "Vijaynw"
+  },
+  "plugins": [
+    {
+      "name": "idea-to-app",
+      "source": "./plugin",
+      "description": "One sentence in, a working iPhone app and its website out"
+    }
+  ]
+}
