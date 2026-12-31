@@ -16,7 +16,9 @@ Codex reads this file automatically. The user's app idea is the brief. No setup 
 
 ## Make it a distinct product
 
-Keep liquidGlass and haptics enabled by default. Reuse GlassPanel for native surfaces with light text and HapticPressable for meaningful actions from modules/NativeUX.tsx. Preserve system appearance, safe areas, text scaling and accessibility fallbacks.
+Keep liquidGlass and haptics enabled by default. Reuse GlassPanel for floating controls and HapticPressable for meaningful actions from modules/NativeUX.tsx. Preserve system appearance, safe areas, text scaling and accessibility fallbacks.
+
+Use `brand.json` → `palette.light` and `palette.dark` as the single color source. Choose colors for the product and replace the demo values. Read `{ mode, colors }` from `usePalette()` in screens and the website. Pair `onAccent` with `accent`, use `border` for decoration only and pair status colors with words or symbols. Run `node --test tests/palette.test.mjs` after palette changes. Check actual text over images and glass separately.
 
 Use the existing modules/Features.tsx integration. Use features.yml as the source of truth. Run npm run features after editing it to sync package.json. For a new app, select only the requested modules with npm run features -- auth apple google purchases analytics, omitting unwanted names or using none. The auth flag enables email codes only. Apple (iOS) and Google (iOS and Android) work independently with Supabase. Preserve the selection on later edits unless asked to change it. Follow README.md for credentials, verification and release work. Do not replace these modules with duplicate integrations.
 

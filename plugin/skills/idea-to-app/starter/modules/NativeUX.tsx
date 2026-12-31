@@ -4,6 +4,7 @@ import {
   AccessibilityInfo, Platform, Pressable, StyleSheet, View,
   type PressableProps, type ViewProps,
 } from 'react-native';
+import { usePalette } from './usePalette';
 
 const flags = Constants.expoConfig?.extra?.features;
 const glass = Platform.OS === 'ios' && flags?.liquidGlass !== false
@@ -12,6 +13,7 @@ const haptics = Platform.OS !== 'web' && flags?.haptics !== false
   ? require('expo-haptics') as typeof import('expo-haptics') : null;
 
 export function GlassPanel({ style, children, ...props }: ViewProps) {
+  const { mode, colors } = usePalette();
   const [transparent, setTransparent] = useState(false);
   useEffect(() => {
     if (!glass?.isGlassEffectAPIAvailable() || !glass.isLiquidGlassAvailable()) return;
@@ -24,9 +26,9 @@ export function GlassPanel({ style, children, ...props }: ViewProps) {
   }, []);
 
   return (
-    <View {...props} style={[{ overflow: 'hidden', backgroundColor: '#222726' }, style]}>
+    <View {...props} style={[{ overflow: 'hidden', backgroundColor: colors.surface }, style]}>
       {transparent && glass && (
-        <glass.GlassView pointerEvents="none" colorScheme="dark" style={StyleSheet.absoluteFill} />
+        <glass.GlassView pointerEvents="none" colorScheme={mode} style={StyleSheet.absoluteFill} />
       )}
       {children}
     </View>

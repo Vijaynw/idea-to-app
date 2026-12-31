@@ -1,11 +1,15 @@
 import Head from 'expo-router/head';
 import Counter from '../Counter';
+import { usePalette } from '../modules/usePalette';
 import brand from '../brand.json';
 import '../website.css';
 
 export default function Website() {
+  const { mode, colors } = usePalette();
+  const style = { background: colors.background, color: colors.text, colorScheme: mode,
+    '--accent': colors.accent, '--on-accent': colors.onAccent };
   return (
-    <main style={{ background: brand.accent }}>
+    <main style={style}>
       <Head>
         <title>{brand.name} — {brand.headline}</title>
         <meta name="description" content={brand.description} />

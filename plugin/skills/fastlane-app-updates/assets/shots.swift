@@ -28,9 +28,10 @@ if captures.count > 10 { stop("Apple allows 10 pictures, and fastlane/captures h
 if captures.count > captions.count { stop("There are \(captures.count) screenshots but \(captions.count) captions in fastlane/captures/captions.txt.") }
 
 let brand = files.contents(atPath: "../brand.json").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-let paper = color(brand?["accent"] as? String ?? "") ?? color("#F7F8F6")!
+let palette = (brand?["palette"] as? [String: [String: String]])?["light"]
+let paper = color(palette?["accent"] ?? (brand?["accent"] as? String) ?? "") ?? color("#F7F8F6")!
 let light = 0.299 * paper.redComponent + 0.587 * paper.greenComponent + 0.114 * paper.blueComponent > 0.5
-let ink = color(light ? "#14181C" : "#FFFFFF")!
+let ink = color(palette?["onAccent"] ?? "") ?? color(light ? "#14181C" : "#FFFFFF")!
 
 struct Picture: View {
   let shot: NSImage, caption: String, size: CGSize

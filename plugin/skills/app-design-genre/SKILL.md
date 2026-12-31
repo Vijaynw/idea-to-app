@@ -32,7 +32,7 @@ REQUIRED sections, with **Genre** and **Signature** first:
 1. **Genre**, and why it fits what the user does
 2. **Signature**: the one thing we own, and the three or more places it appears
 3. **What rivals all do** that we don't
-4. Colour tokens with a meaning for each
+4. Light and dark colour tokens with a meaning for each, and a sample screen showing how they pair
 5. Type scale that grows with Dynamic Type, one family unless the project's tokens name more
 6. Spacing (4, 8, 16, 24, 32) and one corner radius
 7. Motion: things settle, nothing pops in; Reduce Motion version
@@ -43,14 +43,16 @@ REQUIRED sections, with **Genre** and **Signature** first:
 12. Accessibility: text contrast of at least 4.5:1, VoiceOver, never colour alone
 13. Home Screen surfaces: widget, then notification, if people mostly want one fact or one tap from the app
 
-Build with the user's or project's own design tokens. If the genre points elsewhere, such as a dark sleep app against light tokens, still use the tokens and end with one question about the conflict.
+Keep the user's brand colours and an existing product's tokens. A fresh starter's colours are examples. For a new brand, offer five palettes inspired by the task, audience and gap in the references. Explain each choice and recommend one. Let the user choose the colours independently of the genre. Give the primary action one accent. Reserve status colours for feedback, with a symbol or words.
+
+Design light and dark separately. Pair text and muted labels with both the background and the raised surface. Pair button text with its accent. Measure text contrast at 4.5:1 or higher and meaningful control boundaries at 3:1 or higher. If a brand colour fails, keep it in the art and choose an accessible variant for the control. Check text over actual images, glass and tinted surfaces too.
 
 For an app used at a glance, design the widget first, the notification second and the app last, whatever the order in the file. A widget gets one number and one action.
 
 ## 4. Check each screen before shipping
 
 - One job and one hero element
-- Every colour has a meaning
+- Every colour uses the same role across screens, navigation, widgets, art and the website
 - No emoji or gradient standing in for a decision
 - Copy a person would say: "You set this rule yesterday", not "Access denied"
 - Without the signature it would look generic

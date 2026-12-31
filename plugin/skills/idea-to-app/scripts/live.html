@@ -126,6 +126,13 @@ h2,#what{font:600 16px/1.3 var(--display);margin:0}
 .pane.decision{display:flex;flex-direction:column;padding:0;background:var(--card)}
 .choices{flex:1;min-height:0;overflow:auto;padding:14px 18px}
 .choices p:last-child{margin:0}
+.samples{display:flex;flex-wrap:wrap;gap:5px;max-width:520px;align-items:center;grid-column:1/-1}
+.samples:empty{display:none}
+.samples>span{display:flex;flex:1 1 132px;align-items:center;justify-content:space-between;gap:4px;padding:8px;border:1px solid var(--line);border-radius:6px;font:600 12px/1.4 var(--body)}
+.samples code{padding:4px 7px;border-radius:5px;font-size:12px}
+.looks.palettes{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.palettes label .samples{margin-top:6px}
+.palettes label:focus-within{outline:2px solid var(--ink);outline-offset:1px}
 .looks{border:0;margin:14px 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:6px;max-width:980px;min-width:0}.looks legend{padding:0 0 8px;font-weight:600}
 .looks label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
 .looks label:has(:enabled:not(:checked)):hover{border-color:var(--pencil)}
@@ -225,7 +232,13 @@ h2,#what{font:600 16px/1.3 var(--display);margin:0}
 }
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="/swarm.css">
+<link rel="stylesheet" href="/ticket-watch.css">
+<link rel="stylesheet" href="/ticket-map.css">
 <header>
+  <nav class="tabs" id="workspace" aria-label="Dashboard">
+    <a href="#app" aria-current="page">Idea to app</a><a href="#swarm">Swarm</a><a href="#tickets">Ticket Watch</a>
+  </nav>
   <div id="status">
     <h1 id="title" aria-live="polite">Loading…</h1>
     <p id="idea"></p>
@@ -273,6 +286,48 @@ h2,#what{font:600 16px/1.3 var(--display);margin:0}
     </div>
   </section>
 </main>
+<section id="ticketView" hidden aria-label="Ticket Watch">
+  <aside aria-label="Recent ticket runs">
+    <h2>Recent runs <span id="ticketCount"></span></h2>
+    <div id="ticketRuns"></div>
+  </aside>
+  <div id="ticketDetail">
+    <p class="ticket-empty">Reading saved runs…</p>
+  </div>
+</section>
+<section id="swarm" hidden aria-label="Agent swarm">
+  <div id="filters">
+    <label id="searchBox"><input type="search" id="searchAgents" aria-label="Find a session, agent, MCP server or tool" placeholder="Find a session, agent or MCP"></label>
+    <select id="repos" aria-label="Repository"><option value="">All repos</option></select>
+    <select id="sources" aria-label="Machine" hidden><option value="">All machines</option></select>
+    <select id="providers" aria-label="Agent tool"><option value="">All tools</option><option>Claude Code</option><option>Codex</option><option>Devin</option></select>
+    <select id="window" aria-label="Activity window"><option value="active">Active only</option><option value="600" selected>Last 10 min</option><option value="3600">Last hour</option><option value="86400">Last 24 hours</option></select>
+    <button id="restore" hidden></button>
+    <button id="pauseSwarm" aria-pressed="false">Pause</button>
+  </div>
+  <div id="atlas" role="region" aria-label="Session map. Drag to pan or move nodes. Use the arrow keys to pan and plus or minus to zoom." tabindex="0">
+    <div id="space"><svg id="signals" aria-hidden="true"></svg><div id="neurons"></div></div>
+    <div id="speech" role="group" aria-label="Conversations in motion"></div>
+    <div id="emptySwarm" role="status">Looking for local sessions…</div>
+    <div id="mapKey"><span>Delegation</span><span>Message</span><span id="mcpKey" hidden>MCP</span><span>Result</span></div>
+    <div id="mapTools" role="group" aria-label="Map controls">
+      <button id="less" aria-label="Zoom out" title="Zoom out"></button>
+      <button id="scale" title="Reset zoom"></button>
+      <button id="more" aria-label="Zoom in" title="Zoom in"></button>
+      <button id="centerMap" aria-label="Fit all sessions" title="Fit all sessions"></button>
+      <button id="bubbles" aria-pressed="false" title="Show recorded agent messages on the map">Bubbles</button>
+      <button id="panel" aria-controls="inspector" aria-expanded="true" aria-label="Hide activity" title="Hide activity"></button>
+      <button id="fullMap" aria-pressed="false" aria-label="Enter fullscreen" title="Enter fullscreen (F)"></button>
+    </div>
+  </div>
+  <aside id="inspector" aria-label="Swarm activity">
+    <div id="nodeInfo" hidden></div>
+    <div id="feedHead"><h2>Activity</h2><div class="tabs" role="group" aria-label="Activity filter">
+      <button id="everything" aria-pressed="true">All</button><button id="messages" aria-pressed="false">Connections</button>
+    </div></div>
+    <div id="feed"></div>
+  </aside>
+</section>
 <dialog id="big" aria-label="The picture, larger"><img alt=""></dialog>
 <script>
 const $=id=>document.getElementById(id)
@@ -319,7 +374,7 @@ const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-
 const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')
 const NW=150,TILE=64,CW=176,RH=120,TOP=44,PAD=26,GAP=20,BIG=1.4,SPEEDS=[10,30,60,120,300]
 const store=new Map(),calm=matchMedia('(prefers-reduced-motion: reduce)')
-let data,T=null,playing=false,speed=30,picked=false,sel=null,follow=true,cam={x:0,y:0,k:1},io={in:true,out:true},last=0,shape='',rel0=0,rel1=0,look='',said='',notes={},ran=0,saved={},framed='',spanned=null,before='',nolog=localStorage.nolog==='1'
+let data,T=null,playing=false,speed=30,picked=false,sel=null,follow=true,cam={x:0,y:0,k:1},io={in:true,out:true},last=0,shape='',rel0=0,rel1=0,look='',paletteChoice=1,said='',notes={},ran=0,saved={},framed='',spanned=null,before='',nolog=localStorage.nolog==='1'
 let order=[],place={},links=[],world={w:0,h:0},cols=0,gate=0,runs=[],length=0
 
 // The run's own clock: the waits between agents are left out, so a replay never sits idle
@@ -548,6 +603,19 @@ const get=async q=>{
   const r=await fetch('/agent?'+q);if(!r.ok)throw 0
   const d=await r.json();if('waiting' in d?!d.waiting:d.output!=null)store.set(q,d);return d
 }
+function palettePreview(option){
+  const samples=el('span','samples')
+  for(const mode of ['light','dark']){
+    const colors=option?.[mode]
+    if(!['background','text','accent','onAccent'].every(k=>typeof colors?.[k]==='string'&&/^#[0-9a-f]{6}$/i.test(colors[k])))return null
+    const row=el('span','',mode==='light'?'Light':'Dark'),accent=el('code','',colors.accent)
+    row.style.backgroundColor=colors.background;row.style.color=colors.text
+    accent.style.backgroundColor=colors.accent;accent.style.color=colors.onAccent
+    accent.setAttribute('aria-label','Accent '+colors.accent)
+    row.append(accent);samples.append(row)
+  }
+  return samples
+}
 function panes(V){
   const cur=current(V),[id,n]=cur.split('#'),a=V.by[id],s=n!=null?a.steps[+n]:null,box=$('panes'),wide=box.clientWidth>=560
   const got=s||a.you?0:a.steps.reduce((n,x)=>n+(x[5]||0),0)  // pictures this agent has got back by now
@@ -555,7 +623,7 @@ function panes(V){
   if(!io.picked){io.in=wide||(!s&&a.state!=='done'&&!got);io.out=wide||!io.in}
   $('what').textContent=s?s[1]:a.name;$('ioin').setAttribute('aria-pressed',io.in);$('ioout').setAttribute('aria-pressed',io.out)
   const plain=!s&&(a.you||a.state==='pending'||a.earlier);$('io').hidden=plain
-  const key=[cur,a.state,a.turn,s?.[2],V.begun,got,a.rel?.detail,a.rel?.id==='review'&&data.review?.url,a.rel&&saved[a.rel.id],data.listening,said,T==null,V.turn,plain||[io.in,io.out]].join();if(box.dataset.key===key)return
+  const key=[data.run,cur,a.state,a.turn,s?.[2],V.begun,got,a.rel?.detail,a.rel?.id==='review'&&data.review?.url,a.rel&&saved[a.rel.id],data.listening,said,T==null,V.turn,plain||[io.in,io.out]].join();if(box.dataset.key===key)return
   box.dataset.key=key;const was=box.dataset.showing;box.dataset.showing=''
   const pane=(name,...kids)=>{const p=el('div','pane');p.append(el('h3','',name),...kids);return p},soft=t=>el('p','soft',t)
   if(id==='idea')return box.replaceChildren(pane('Where it starts',el('p','lead',a.line)))
@@ -566,26 +634,50 @@ function panes(V){
       // Answer here with the button. It works only while a Claude session is waiting for this plan's answer
       const can=data.listening&&T==null&&!said,chosen=()=>look||data.brief.genre||'',f=el('fieldset','looks'),go=el('button','buildit','Build it'),no=el('button','notnow','Not now')
       f.append(el('legend','','Which look should it have?'))
+      const options=data.brief.palettes,swatches=el('fieldset','looks palettes')
+      const previews=Array.isArray(options)&&options.length===5?options.map(palettePreview):[]
+      const ready=options==null||previews.length===5&&previews.every((sample,i)=>sample&&typeof options[i].name==='string'&&options[i].name.trim())
+      const selection=el('p','soft')
+      const update=()=>{
+        go.disabled=!can||!chosen()||!ready
+        selection.textContent=ready&&options ? chosen()+' · '+options[paletteChoice-1].name : ''
+      }
+      if(options&&ready){
+        swatches.append(el('legend','','Choose a colour palette'))
+        options.forEach((option,index)=>{
+          const label=el('label'),radio=el('input'),title=el('b','',(index+1)+'. '+option.name)
+          radio.type='radio';radio.name='palette';radio.value=index+1;radio.checked=paletteChoice===index+1;radio.disabled=!can
+          radio.onchange=()=>{paletteChoice=index+1;update()}
+          if(!index)title.append(el('small','','Recommended'))
+          label.append(radio,title,el('span','',option.reason),previews[index])
+          swatches.append(label)
+        })
+      }
       for(const [name,what] of LOOKS){
-        const l=el('label'),i=el('input');i.type='radio';i.name='look';i.checked=name===chosen();i.disabled=!can;i.onchange=()=>{look=name;go.disabled=!can}
+        const l=el('label'),i=el('input');i.type='radio';i.name='look';i.checked=name===chosen();i.disabled=!can
+        i.onchange=()=>{look=name;update()}
         const title=el('b','',name)
         if(name===data.brief.genre)title.append(el('small','','Planner’s pick'))
         l.append(i,title,el('span','',what));f.append(l)
       }
       const send=async build=>{
         const picked=chosen();said='Sending…';box.dataset.key='';panes(V)
-        const sent=await fetch('/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({run:data.run,build,look:picked||'Quiet',notes})}).catch(()=>null)
-        said=!sent?.ok?'':build?`Sent. Claude is starting the build team with the ${picked} look.`:'Sent: not now. Nothing will be built.'
+        const sent=await fetch('/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({run:data.run,build,look:picked||'Quiet',paletteChoice:build&&options?paletteChoice:undefined,notes})}).catch(()=>null)
+        said=!sent?.ok?'':build?`Sent. Building with ${selection.textContent||picked}.`:'Sent: not now. Nothing will be built.'
         box.dataset.key='';panes(V)
         const message=box.querySelector('.act p')
         if(!sent?.ok&&message)message.textContent='That didn\'t go through. Answer in the chat.'
       }
-      go.disabled=!can||!chosen();no.disabled=!can;go.onclick=()=>send(true);no.onclick=()=>send(false)
+      update();no.disabled=!can;go.onclick=()=>send(true);no.onclick=()=>send(false)
       const noted=V.build.filter(b=>notes[b.id]).map(b=>b.name)
       const choices=el('div','choices'),act=el('div','act')
-      choices.append(...p.children,f,soft(noted.length?'Your notes go to: '+noted.join(', ')+'.':'Select a build agent to add a note. The rest is automatic.'))
+      choices.append(...p.children)
+      if(!ready)choices.append(soft('The palette previews are incomplete. Ask for a refreshed brief in chat.'))
+      else if(options)choices.append(swatches)
+      else if(data.brief.palette)choices.append(palettePreview(data.brief.palette)||'')
+      choices.append(f,soft(noted.length?'Your notes go to: '+noted.join(', ')+'.':'Select a build agent to add a note. The rest is automatic.'))
       p.append(choices,act)
-      act.append(go,no,said?el('p','strong',said):soft(can?'Nothing builds until you say yes here or in chat.':T!=null?'Go back to the end of the replay to answer.':'No Claude session is waiting for this answer, so the buttons are off. Answer in the chat, or start a run with /idea-to-app.'))
+      act.append(go,no,said?el('p','strong',said):can&&ready&&options?selection:soft(can?'Nothing builds until you say yes here or in chat.':T!=null?'Go back to the end of the replay to answer.':'No Claude session is waiting for this answer, so the buttons are off. Answer in the chat, or start a run with /idea-to-app.'))
       act.lastChild.setAttribute('role','status')
       return box.replaceChildren(p)
     }
@@ -825,6 +917,7 @@ $('close').innerHTML=pic('M6 6l12 12M18 6L6 18')
 $('brain').onclick=$('flow').onclick=e=>{flat=e.currentTarget.id==='flow';localStorage.flat=flat?'1':'';dress();paint()}
 
 function paint(){
+  if(swarming||ticketing)return
   const has=!!data.sections.length;$('main').hidden=!has&&flat;$('main').classList.toggle('idle',!has);$('tools').hidden=!has
   if(!has){$('title').textContent=document.title=data.idea?'Getting ready':'Nothing is being made yet';$('idea').textContent=data.idea?data.idea+' — Claude is setting up. The research agents appear here when they start.':'Type /idea-to-app and your idea in Claude Code. The agents appear here when they start.';shape='';if(!tagShape.startsWith('ghost'))rest();return}
   $('log').hidden=nolog;$('main').classList.toggle('nolog',nolog);$('logs').textContent=nolog?'Show logs':'Hide logs';$('logs').setAttribute('aria-expanded',!nolog)
@@ -838,8 +931,10 @@ function paint(){
   $('sum').textContent=`${done} of ${V.all.length} agents done`;$('steps').textContent=steps+(steps===1?' step':' steps')
 }
 async function draw(){
-  let next;try{next=await (await fetch('/state')).json()}catch{$('title').textContent=document.title='This screen has stopped';$('idea').textContent='Ask Claude to start it again.';return}
-  if(data&&next.run!==data.run){said=look=closed='';notes={}}  // a new plan: the last answer isn't about it
+  if(swarming||ticketing)return
+  let next;try{next=await (await fetch('/state')).json()}catch{if(swarming||ticketing)return;$('title').textContent=document.title='This screen has stopped';$('idea').textContent='Ask Claude to start it again.';return}
+  if(swarming||ticketing)return
+  if(data&&next.run!==data.run){said=look=closed='';paletteChoice=1;notes={}}  // a new plan: the last answer isn't about it
   data=next;clockwork();if(!picked)speed=SPEEDS.find(s=>length/s<=45)||SPEEDS.at(-1)
   const key=JSON.stringify({...data,now:0}),busy=data.sections.some(s=>s.agents.some(a=>['working','quiet'].includes(a.state)))
   if(key!==before||busy||!$('panes').dataset.key){before=key;if(!playing)paint()}
@@ -864,5 +959,9 @@ $('follow').onclick=()=>{follow=!follow;if(follow){want={x:0,y:0,k:1}}framed='';
 $('fit').onclick=()=>{free();fit(0,world.w)}
 $('in').onclick=()=>zoom(1.250);$('out').onclick=()=>zoom(.8)
 new ResizeObserver(()=>{if(data?.sections.length&&!playing)paint()}).observe(canvas)
-dress();draw();setInterval(()=>document.hidden||draw(),2000);document.addEventListener('visibilitychange',()=>document.hidden||draw())
+let swarming=location.hash==='#swarm',ticketing=location.hash==='#tickets'
+dress()
 </script>
+<script src="/ticket-map.js"></script>
+<script src="/ticket-watch.js"></script>
+<script src="/swarm.js"></script>

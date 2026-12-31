@@ -4,6 +4,7 @@ import * as storage from 'expo-secure-store';
 import { useEffect, useState } from 'react';
 import { AppState, Button, Platform, TextInput, View } from 'react-native';
 import Notice from './Notice';
+import { usePalette } from './usePalette';
 
 const flags = Constants.expoConfig?.extra?.features ?? {};
 const nativeBuild = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
@@ -29,6 +30,7 @@ export default function Account() {
 }
 
 function SignInOptions({ client }: { client: SupabaseClient }) {
+  const { colors } = usePalette();
   const [user, setUser] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -101,7 +103,7 @@ function SignInOptions({ client }: { client: SupabaseClient }) {
       </>}
       {!user && flags.auth && <TextInput accessibilityLabel={sent ? 'Email code' : 'Email'} editable={!busy}
         autoCapitalize="none" autoCorrect={false} keyboardType={sent ? 'number-pad' : 'email-address'}
-        style={{ backgroundColor: 'white', color: 'black', padding: 12, borderRadius: 8 }}
+        style={{ backgroundColor: colors.background, color: colors.text, borderColor: colors.muted, borderWidth: 1, padding: 12, borderRadius: 8 }}
         value={sent ? code : email} onChangeText={sent ? setCode : setEmail} />}
       {(user || flags.auth) && <Button title={user ? 'Sign out' : sent ? 'Verify code' : 'Send code'}
         disabled={busy || (!user && !(sent ? code : email).trim())} onPress={submit} />}

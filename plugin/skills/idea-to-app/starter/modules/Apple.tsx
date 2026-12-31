@@ -1,6 +1,7 @@
 import * as Apple from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
+import { usePalette } from './usePalette';
 
 export async function credentials() {
   const nonce = Crypto.randomUUID();
@@ -13,6 +14,7 @@ export async function credentials() {
 }
 
 export function SignIn({ onPress }: { onPress: () => void }) {
+  const { mode } = usePalette();
   const [available, setAvailable] = useState(false);
   useEffect(() => {
     Apple.isAvailableAsync().then(setAvailable).catch(() => setAvailable(false));
@@ -20,6 +22,6 @@ export function SignIn({ onPress }: { onPress: () => void }) {
   if (!available) return null;
   return <Apple.AppleAuthenticationButton
     buttonType={Apple.AppleAuthenticationButtonType.SIGN_IN}
-    buttonStyle={Apple.AppleAuthenticationButtonStyle.WHITE}
+    buttonStyle={mode === 'dark' ? Apple.AppleAuthenticationButtonStyle.WHITE : Apple.AppleAuthenticationButtonStyle.BLACK}
     cornerRadius={8} style={{ height: 48, width: '100%' }} onPress={onPress} />;
 }

@@ -3,7 +3,32 @@
   "slug": "tally",
   "easProjectId": "",
   "identifier": "com.example.tally",
-  "accent": "#c2fa79",
+  "palette": {
+    "light": {
+      "background": "#F6F2EB",
+      "surface": "#FFFCF7",
+      "text": "#241D19",
+      "muted": "#665950",
+      "border": "#D6CAC0",
+      "accent": "#A73916",
+      "onAccent": "#FFFFFF",
+      "success": "#276244",
+      "warning": "#824E06",
+      "error": "#AD1D41"
+    },
+    "dark": {
+      "background": "#181412",
+      "surface": "#29221E",
+      "text": "#FFF6EC",
+      "muted": "#CBBFB4",
+      "border": "#51453D",
+      "accent": "#FF986F",
+      "onAccent": "#301407",
+      "success": "#85D8AB",
+      "warning": "#F7CB76",
+      "error": "#FF96A9"
+    }
+  },
   "headline": "One tap at a time.",
   "description": "Count laps, reps or rows without losing your place. Tap to add one, undo a slip or start again. Your count lasts until you close or reload.",
   "iosUrl": "",

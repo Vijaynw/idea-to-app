@@ -39,7 +39,7 @@ Each run checks the first two rows before any agent starts, and tells you what t
 ## What happens in a run
 
 1. Three agents research the market, similar apps and websites. A planner writes `docs/brief.md`.
-2. It stops and asks: **Build it?** You also pick one of five looks.
+2. At **Build it?**, compare five palettes made for your idea in light and dark. Pick a palette and a look independently. The workflow checks contrast and shares your colours across the app, widgets, website and art.
 3. Seven agents build the app, its art, its website and its widgets. Two review it and one fixes what they found.
 4. You try it on your own phone in Expo Go and ask for changes.
 5. When you ask, Claude helps with TestFlight, store text and screenshots. The App Store readiness check flags blockers before upload.
@@ -61,8 +61,21 @@ They're made by other people and aren't included. Agents use the ones you have a
 ## Good to know
 
 - Made for iPhone apps. Web apps aren't supported yet.
-- The live screen reads the records Claude Code keeps of each run in `~/.claude/projects`. If a Claude Code update changes them, the screen may stay empty, but the agents still work.
-- The research, design and habit guides adapt methods from the Buildercult YouTube channel.
+- **Idea to app** follows the Claude Code workflow. **Swarm** shows local Claude Code, Codex and Devin CLI sessions across repos. Open it even without a build by running `python3 plugin/skills/idea-to-app/scripts/live.py` and choosing Swarm at the printed address.
+- Swarm reads the last 24 hours of transcripts and, when available, Devin CLI's local session database in read-only mode. Choose **Bubbles** to see simultaneous exchanges. Green outlines mark **Live** traffic. Quiet connections cycle through older exchanges labeled **Replay**. Click a bubble to inspect it. Unrecorded activity won't appear.
+- Select a violet MCP node to highlight callers. Matching server names share a node regardless of case. Use **Same server as…** to link aliases in this browser and **Separate names** to undo. Bubbles show methods, argument counts, errors and available timing. **Batch** measures the wait for a group of results. Raw MCP inputs and outputs stay off the map.
+- Press **F** for fullscreen and **Esc** to exit. If the browser blocks fullscreen, the map fills the tab.
+- The plugin includes four guides adapted from Buildercult, nine product and design skills from [Code with Beto](https://github.com/Code-with-Beto/skills) and four [UI Skills](https://github.com/ibelick/skills) for web design, accessibility, motion and metadata. Apple's SwiftUI Specialist and App Resizability are optional.
+
+### Follow another machine
+
+Run this from the local scripts directory, replacing `buildbox` with an existing SSH host and adjusting the remote path to the same version of `swarm.py`. Both ends need Python 3.10 or later.
+
+```sh
+ssh buildbox 'python3 ~/idea-to-app/plugin/skills/idea-to-app/scripts/swarm.py --stream' | python3 swarm.py --receive buildbox
+```
+
+The machine filter appears while the feed is connected. Use a distinct receiver name per machine. The stream includes session and repository identifiers and activity metadata. Add `--messages` after `--stream` only to include recorded agent text. The receiver replaces a private snapshot under `$XDG_DATA_HOME/idea-to-app/swarm` (default `~/.local/share/idea-to-app/swarm`) and removes it on normal exit. Swarm ignores feeds silent for 20 seconds.
 
 ## Change it
 

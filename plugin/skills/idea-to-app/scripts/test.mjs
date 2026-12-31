@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url'
 
 const folder = process.argv[2] ?? fileURLToPath(new URL('.', import.meta.url))
 
-// Skills that were installed when this was written. Update the list when you add a skill to a script.
+// Bundled and optional skills requested by the two workflows.
 const INSTALLED = `app-idea-research app-design-genre app-habit-loops apple-in-app-purchase expo-liquid-glass frontend-design web-design-guidelines
+app-first-users app-icon cwb-ship-coach cwb-local-first cwb-ai-image-flow cwb-monetization cwb-onboarding cwb-mobile-ui cwb-app-launch theming
+baseline-ui fixing-metadata fixing-accessibility fixing-motion-performance swiftui-specialist app-resizability
 expo:expo-overview expo:expo-project-structure expo:expo-router expo:expo-native-ui expo:expo-ui expo:expo-design-system expo:expo-animation expo:expo-data-fetching expo:expo-examples
 react-native-app-design:rn-screens react-native-app-design:rn-flows react-native-app-design:rn-review react-native-best-practices:react-native-best-practices
 hzblj-skills:reanimated-core hzblj-skills:lists ui-haptics:haptics-sound apple-design:apple-design shipcheck:shipcheck
@@ -60,6 +62,14 @@ const checks = {
     assert.ok(calls.slice(0, 3).every((c) => c.schema.required.includes('unavailable') && c.schema.required.includes('sources')))
     assert.deepEqual([result.ok, result.plan, result.notices, result.unavailable.length], [true, { ...plan, kind: 'ios' }, ['n'], 3])
   },
+  async 'brief: the website scout studies Framer in its own tab, and its colours reach the plan'() {
+    for (const [kind, category] of [['ios', 'apps'], ['web', 'saas'], ['site', 'the category that fits']]) {
+      const { calls } = await run('brief.js', { ...app, kind })
+      const scout = calls.find((c) => c.label === 'web').prompt
+      for (const rule of ['framer.com/marketplace/templates/categories/', category, 'tabs_create', 'tabs_close', 'getComputedStyle', String.raw`/, 0\)$|transparent/`, 'Never press Buy']) assert.ok(scout.includes(rule), `${kind}: ${rule}`)
+      assert.ok(/colour schemes the website scout read from Framer/.test(calls.at(-1).prompt) && /never one template's exact set/.test(calls.at(-1).prompt), kind)
+    }
+  },
   async 'brief: a dead researcher is named, and the plan is told'() {
     const { result, calls, logs } = await run('brief.js', app, (l) => (l === 'apps' ? null : undefined))
     assert.deepEqual(result.failed, ['apps'])
@@ -68,6 +78,41 @@ const checks = {
   async 'brief: no plan is not a success'() {
     const { result } = await run('brief.js', app, (l) => (l === 'plan' ? null : undefined))
     assert.deepEqual([result.ok, result.failed], [false, ['plan']])
+  },
+  async 'palette: share the approved colours and stop stale or malformed plans before drawing'() {
+    const { palette } = JSON.parse(readFileSync(new URL('../starter/brand.json', import.meta.url), 'utf8'))
+    const planner = (await run('brief.js', app)).calls.at(-1)
+    assert.ok(planner.schema.required.includes('palettes') && !/0E9F6E|F7F8F6|D97706/i.test(planner.prompt))
+    const schema = planner.schema.properties.palettes
+    assert.deepEqual([schema.minItems, schema.maxItems], [5, 5])
+    assert.match(planner.prompt, /palette.test.mjs --options/)
+    for (const mode of ['light', 'dark']) assert.deepEqual(new Set(schema.items.properties[mode].required), new Set(Object.keys(palette[mode])))
+    const approved = { ...plan, genre: 'Quiet', look: 'Quiet', palette }
+    const { calls } = await run('build.js', { ...build, plan: approved })
+    assert.ok(calls.every(c => c.prompt.includes(JSON.stringify(palette))))
+    const prompt = label => calls.find(c => c.label === label).prompt
+    assert.match(prompt('foundation'), /tests\/palette.test.mjs/)
+    assert.match(prompt('design review'), /4\.5:1/)
+    for (const change of [{ look: 'Loud' }, { palette: { light: palette.light } }, { palette: { ...palette, other: 'unexpected' } },
+      { palette: { ...palette, dark: { ...palette.dark, text: 'red' } } }]) {
+      await assert.rejects(run('build.js', { ...build, plan: { ...approved, ...change } }, () => assert.fail('started')), /plan\.palette/)
+    }
+  },
+  async 'palette: only the selected option reaches the team, independently of the look'() {
+    const { palette } = JSON.parse(readFileSync(new URL('../starter/brand.json', import.meta.url), 'utf8'))
+    const palettes = ['#345622','#882255','#632253','#345378','#883712'].map((accent, i) => ({
+      name: 'Option ' + i, reason: 'Tea', light: { ...palette.light, accent }, dark: { ...palette.dark, background: '#10101' + i },
+    }))
+    const brief = { ...plan, genre: 'Quiet', look: 'Loud', palettes }
+    for (const [i, { light, dark }] of palettes.entries()) {
+      const { calls } = await run('build.js', { ...build, plan: { ...brief, paletteChoice: i + 1 } })
+      assert.ok(calls.every(c => c.prompt.includes(JSON.stringify({ light, dark })) && c.prompt.includes('Loud look')))
+      assert.ok(calls.every(c => !c.prompt.includes(palettes[(i + 1) % 5].light.accent)))
+    }
+    for (const invalid of [undefined, 0, 6, '2', true, 1.5]) {
+      await assert.rejects(run('build.js', { ...build, plan: { ...brief, paletteChoice: invalid } }, () => assert.fail('started')), /plan.paletteChoice/)
+    }
+    await assert.rejects(run('build.js', { ...build, plan: { ...brief, palettes: palettes.slice(1), paletteChoice: 1 } }), /five choices/)
   },
   async 'build: nine agents in order'() {
     const { result, calls } = await run('build.js', build)
@@ -96,6 +141,9 @@ const checks = {
     assert.deepEqual(calls.filter((c) => c.phase === 'Screens').map((c) => c.label), ['main', 'edges', 'website', 'widgets'])
     for (const file of ['modules/TodayWidget.ios.tsx', 'modules/BrewActivity.ios.tsx', 'modules/glance.ts', 'widget.plugin.js']) assert.ok(prompt(calls, 'widgets').includes(file) && prompt(calls, 'foundation').includes(file) && prompt(calls, 'risk review').includes(file), file)
     assert.ok(prompt(calls, 'main').includes('Start, update and end the Live Activity') && prompt(calls, 'main').includes('Three others') && prompt(calls, 'art').includes('assets/widget/'))
+    for (const rule of ['eight hours', 'getInstances()', 'timerInterval', 'An activity has no button']) assert.ok(prompt(calls, 'widgets').includes(rule), rule)
+    assert.ok(/Live Activity end/.test(prompt(calls, 'risk review')))
+    assert.ok(!/Live Activity end/.test(prompt((await make([widgets[0]])).calls, 'risk review')))
     assert.ok(calls.every((c) => !/undefined|\[object/.test(c.prompt)))
     const none = (await run('build.js', build)).calls
     assert.ok(none.length === 9 && none.every((c) => !/widget/i.test(c.prompt)))
@@ -106,13 +154,13 @@ const checks = {
     await assert.rejects(run('build.js', { dir: '/tmp/app', plan: { ...plan, widgets, owners: { ...plan.owners, edges: ['modules/glance.ts'] } } }, () => { started++ }), /belongs to both/)
     assert.equal(started, 0)
     const planner = (await run('brief.js', app)).calls.at(-1)
-    assert.ok(planner.schema.required.includes('widgets') && planner.schema.properties.widgets.minItems === 1 && /Cover all six sizes/.test(planner.prompt))
+    assert.ok(planner.schema.required.includes('widgets') && planner.schema.properties.widgets.minItems === 1 && /Cover all six sizes/.test(planner.prompt) && /only when all three are true/.test(planner.prompt) && /can't start by itself/.test(planner.prompt))
   },
   async 'widgets: they can be added to a finished app by one agent'() {
     const widgets = [{ name: 'TodayWidget', kind: 'widget', sizes: ['systemSmall'], shows: 'x', tap: 'y' }]
     const add = (code, w = widgets) => run('build.js', { dir: '/tmp/app', only: 'widgets', plan: { ...plan, widgets: w } }, () => (code === null ? null : { files: [], notes: [], verifyExitCode: code }))
     const { result, calls } = await add(0)
-    assert.ok(result.ok && calls.length === 1 && calls[0].label === 'widgets' && /npm run verify/.test(calls[0].prompt) && /expo install expo-widgets/.test(calls[0].prompt) && /Design every size/.test(calls[0].prompt) && /Keychain/.test(calls[0].prompt) && /Work only in \/tmp\/app\. Read AGENTS/.test(calls[0].prompt) && !/undefined/.test(calls[0].prompt))
+    assert.ok(result.ok && calls.length === 1 && calls[0].label === 'widgets' && /npm run verify/.test(calls[0].prompt) && /expo install expo-widgets/.test(calls[0].prompt) && /Design every size/.test(calls[0].prompt) && /already has widgets, keep every one/.test(calls[0].prompt) && /Keychain/.test(calls[0].prompt) && /Work only in \/tmp\/app\. Read AGENTS/.test(calls[0].prompt) && !/undefined/.test(calls[0].prompt))
     assert.deepEqual([(await add(1)).result.ok, (await add(null)).result.ok, (await add(null)).result.failed], [false, false, ['widgets']])
     await assert.rejects(add(0, []), /needs an ios plan/)
   },
@@ -229,12 +277,22 @@ const checks = {
     assert.ok((await run('build.js', build)).calls.find((c) => c.label === 'art').prompt.includes('bash "/x/idea-to-app/scripts/draw.sh" art/source'))
     assert.ok((await run('brief.js', app)).calls.find((c) => c.label === 'market').prompt.includes('read /x/idea-to-app/../app-idea-research/SKILL.md'))
   },
-  async 'skills: all exist, and together the team loads every one'() {
-    const full = { dir: '/tmp/app', plan: { ...plan, server: true, features: ['purchases'], widgets: [{ name: 'TodayWidget', kind: 'widget', sizes: ['systemSmall'], shows: '', tap: '' }] } }
-    const loaded = used([...(await run('brief.js', app)).calls, ...(await run('build.js', full)).calls])
+  async 'skills: the team requests each skill and bundled fallbacks exist'() {
+    const full = { dir: '/tmp/app', plan: { ...plan, server: true, imageGeneration: true, features: ['purchases'], widgets: [{ name: 'TodayWidget', kind: 'widget', sizes: ['systemSmall'], shows: '', tap: '' }] } }
+    const calls = [...(await run('brief.js', app)).calls, ...(await run('build.js', full)).calls]
+    const loaded = used(calls)
+    for (const [label, name] of Object.entries({ market: 'app-first-users', plan: 'theming', foundation: 'cwb-local-first', art: 'app-icon', main: 'cwb-mobile-ui', edges: 'cwb-onboarding', website: 'baseline-ui', 'design review': 'fixing-accessibility', 'risk review': 'cwb-app-launch' })) {
+      assert.ok(calls.find(c => c.label === label).prompt.includes(`/x/idea-to-app/../${name}/SKILL.md`), label)
+    }
+    for (const call of calls) {
+      for (const [, name] of call.prompt.matchAll(/read \/x\/idea-to-app\/\.\.\/([\w-]+)\/SKILL.md/g)) {
+        assert.ok(readFileSync(new URL(`../../${name}/SKILL.md`, import.meta.url), 'utf8').includes(`name: ${name}\n`), name)
+      }
+    }
     for (const kind of ['web', 'site']) loaded.push(...used([...(await run('brief.js', { ...app, kind })).calls, ...(await run('build.js', { dir: '/tmp/app', plan: WEB[kind] })).calls]))
     assert.deepEqual([...new Set(loaded)].sort(), [...INSTALLED].sort())
-    assert.ok(!used((await run('build.js', build)).calls).includes('expo:expo-data-fetching'), 'data fetching is only for apps with a server')
+    const basic = used((await run('build.js', build)).calls)
+    for (const optional of ['expo:expo-data-fetching', 'cwb-ai-image-flow', 'cwb-monetization', 'swiftui-specialist']) assert.ok(!basic.includes(optional), optional)
   },
 }
 

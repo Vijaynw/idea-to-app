@@ -8,7 +8,7 @@ One Expo project for iOS, Android and a static product website. The example is a
 
 1. Copy this folder to a new one and run `git init` there.
 2. Use Node 24 LTS and run `npm ci`.
-3. Edit [brand.json](brand.json). Replace the example identifier before building. Use a unique lowercase slug for the URL scheme, a light accent for contrast, and HTTPS store URLs when available. Empty URLs hide the buttons.
+3. Edit [brand.json](brand.json). Replace the example identifier before building. Use a unique lowercase slug for the URL scheme and HTTPS store URLs when available. Empty URLs hide the buttons. Set both `palette.light` and `palette.dark` for your product. Run `node --test tests/palette.test.mjs` to check contrast.
 4. Run `npm run web` or `npm run ios` / `npm run android` with the corresponding native toolchain. Rebuild native projects after changing identifiers.
 
 ## Customize

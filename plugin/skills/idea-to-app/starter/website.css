@@ -1,12 +1,13 @@
 body { margin: 0; }
-main { box-sizing: border-box; min-height: 100dvh; color: #131713; font: 18px system-ui, sans-serif; padding: 4vh max(6vw, (100vw - 1120px)/2); }
+main { box-sizing: border-box; min-height: 100dvh; font: 18px system-ui, sans-serif; padding: 4vh max(6vw, (100vw - 1120px)/2); }
 header { font-size: 26px; font-weight: 750; letter-spacing: -1px; }
 section { display: grid; grid-template-columns: 1fr 38%; gap: 5vw; align-items: center; min-height: 80vh; }
 h1 { font-size: clamp(56px, 8.5vw, 118px); line-height: .94; letter-spacing: -.075em; margin: 0; text-wrap: balance; }
 p { max-width: 40ch; line-height: 1.55; margin: 28px 0; }
-a { display: inline-block; background: #131713; color: white; padding: 14px 22px; margin: 0 8px 8px 0; border-radius: 40px; text-decoration: none; }
+a { display: inline-block; background: var(--accent); color: var(--on-accent); padding: 14px 22px; margin: 0 8px 8px 0; border-radius: 40px; text-decoration: none; }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 a:hover { text-decoration: underline; }
-aside { filter: drop-shadow(0 24px 24px #15220a33); }
+aside { filter: drop-shadow(0 24px 24px color-mix(in srgb, currentColor 10%, transparent)); }
 @media (max-width: 760px) {
   section { grid-template-columns: 1fr; padding: 48px 0; gap: 20px; }
 }

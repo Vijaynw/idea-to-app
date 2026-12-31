@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Shows the idea-to-app agents at work. Each app gets its own screen, on the first free port from 8099 up. Only this Mac can open it.
-It reads the records that Claude Code keeps of each run, so the agents do nothing extra.
+Idea to app reads Claude Code runs. Swarm reads local Claude Code, Codex and Devin CLI activity across repositories.
 Its buttons pass your answer to "Build it?", or Stop run and Resume run, to the Claude session that is waiting for them.
 The only file it changes is the app's brand.json: the Expo project ID and the website address, when you save one on the page.
 It stops by itself 30 minutes after the page is closed.
@@ -24,7 +24,7 @@ TEAMS = {
     'Planning': [
         ('market', 'Research', 'Market researcher', 'Checks whether people want it'),
         ('apps', 'Research', 'App scout', 'Studies similar apps on Mobbin'),
-        ('web', 'Research', 'Website scout', 'Studies sites on Awwwards and Mobbin'),
+        ('web', 'Research', 'Website scout', 'Studies sites on Awwwards, Framer and Mobbin'),
         ('plan', 'Plan', 'Planner', 'Writes the brief')],
     'Building': [
         ('foundation', 'Foundation', 'Foundation builder', 'Theme, data and routes'),
@@ -340,7 +340,15 @@ def answer(headers, body):
     if not isinstance(notes, dict) or any(k not in builders or not isinstance(v, str) or not 0 < len(v) <= 400 for k, v in notes.items()): return 400
     plan, build = pick()
     if build or not plan or said.get('run') != plan.parent.name or not listening(where(plan, build)): return 409
-    gate['answer'] = dict(build=said['build'], look=said['look'], notes=notes, folder=where(plan, build), at=time.time()); return 200
+    result = dict(build=said['build'], look=said['look'], notes=notes, folder=where(plan, build), at=time.time())
+    if said['build']:
+        options = section('Planning', plan)[1].get('palettes')
+        if options is not None or 'paletteChoice' in said:
+            choice = said.get('paletteChoice')
+            if not isinstance(options, list) or len(options) != 5 or type(choice) is not int or not 1 <= choice <= 5: return 400
+            result['paletteChoice'] = choice
+    gate['answer'] = result
+    return 200
 
 def taken(folder):
     """Hands a fresh answer to the waiter of the app it was given for, once."""
@@ -390,7 +398,7 @@ def state():
     first, brief = section('Planning', plan)
     second, built = section('Building', build, added(build), 'planned' if brief.get('widgets') else 'queued' if folder and (Path(folder) / '.expo/widgets').exists() else '')
     return dict(now=time.time(), dir=DIR or '', run=plan.parent.name if plan else '', listening=listening(folder), idea=text_of(plan, 'market', IDEA) if plan else Path(DIR).name if DIR else fresh().get('idea', ''), sections=[first, second] if plan or build else [],
-                brief=dict(promise=brief.get('promise'), verdict=brief['verdict'], genre=brief.get('genre')) if brief.get('verdict') else None, release=release(folder), review=review(folder) if folder else None)
+                brief={k: brief.get(k) for k in ('promise', 'verdict', 'genre', 'palette', 'palettes')} if brief.get('verdict') else None, release=release(folder), review=review(folder) if folder else None)
 
 class Page(BaseHTTPRequestHandler):
     seen = time.time()
@@ -402,6 +410,25 @@ class Page(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type', kind); self.end_headers(); return self.wfile.write(body)
         Page.seen = time.time()
         if self.path == '/': body, kind = (HERE / 'live.html').read_bytes(), 'text/html; charset=utf-8'
+        elif self.path in ('/swarm.js', '/swarm.css', '/ticket-watch.js', '/ticket-watch.css', '/ticket-map.js', '/ticket-map.css'):
+            body = (HERE / self.path[1:]).read_bytes()
+            kind = 'text/javascript; charset=utf-8' if self.path.endswith('.js') else 'text/css; charset=utf-8'
+        elif self.path == '/tickets':
+            if self.headers.get('X-Ticket-Watch') != '1' or self.headers.get('Sec-Fetch-Site', 'same-origin') != 'same-origin':
+                return self.send_error(403)
+            import ticket_watch
+            try: body, kind = json.dumps(ticket_watch.snapshot()).encode(), 'application/json'
+            except OSError: return self.send_error(503)
+        elif self.path == '/swarm' or self.path.startswith('/swarm/message?'):
+            if self.headers.get('X-Swarm') != '1': return self.send_error(403)
+            import swarm
+            if self.path == '/swarm': found = swarm.snapshot(RUNS)
+            else:
+                asked = parse_qs(urlparse(self.path).query)
+                try: found = swarm.message(asked['source'][0], asked['target'][0], float(asked['at'][0]), asked.get('kind', ['message'])[0])
+                except (KeyError, ValueError): return self.send_error(400)
+                if found is None: return self.send_error(404)
+            body, kind = json.dumps(found).encode(), 'application/json'
         elif self.path == '/state': body, kind = json.dumps(state()).encode(), 'application/json'
         elif self.path.startswith('/agent?'):
             asked = parse_qs(urlparse(self.path).query)
@@ -422,7 +449,7 @@ def test():
     with tempfile.TemporaryDirectory() as folder:
         global FRESH; RUNS = Path(folder); FRESH = RUNS / 'none.json'; now = datetime.now().astimezone().isoformat()
         def run(name, agents):
-            home = RUNS / f'p/s/subagents/workflows/{name}'; home.mkdir(parents=True); journal = []
+            home = RUNS / f'p/s/subagents/workflows/{name}'; home.mkdir(parents=True, exist_ok=True); journal = []
             for label, result in agents:
                 journal.append(dict(type='started', agentId=label, label=label))
                 if result != 'busy': journal.append(dict(type='result', agentId=label, result=result))
@@ -444,11 +471,21 @@ def test():
             try: agent(*wrong); raise AssertionError(wrong)
             except (KeyError, IndexError): pass
         os.utime(home / 'agent-web.jsonl', (time.time() - QUIET - 5,) * 2); assert state()['sections'][0]['agents'][2]['state'] == 'quiet'
-        time.sleep(.05); run('wf_2', [('plan', dict(verdict='build', promise='p'))]); resumed = state()
-        assert resumed['brief'] == dict(promise='p', verdict='build', genre=None) and resumed['sections'][0]['agents'][3]['gave'] == '1 brief' and [a['state'] for a in resumed['sections'][0]['agents']] == ['done'] * 4
+        palette = dict(light=dict(accent='#123456'), dark=dict(accent='#abcdef'))
+        time.sleep(.05); run('wf_2', [('plan', dict(verdict='build', promise='p', palette=palette))]); resumed = state()
+        assert resumed['brief'] == dict(promise='p', verdict='build', genre=None, palette=palette, palettes=None) and resumed['sections'][0]['agents'][3]['gave'] == '1 brief' and [a['state'] for a in resumed['sections'][0]['agents']] == ['done'] * 4
         ours = {'Origin': f'http://localhost:{PORT}', 'Content-Type': 'application/json'}; send = lambda head=ours, **said: answer(head, json.dumps(dict(dict(run='wf_2', build=True, look='Loud'), **said)))
         assert send() == 409 and not gate['answer']; gate['heard']['/another/app'] = time.time(); assert send() == 409; gate['heard'][''] = time.time(); assert send(dict(ours, Origin='https://evil.example')) == 403 and send(look='<b>') == 400 and send(notes={'market': 'x'}) == 400 and send(notes={'art': 'x' * 401}) == 400 and send(run='wf_1') == 409 and answer(ours, 'x') == 400
         assert state()['listening'] and state()['run'] == 'wf_2' and send(notes={'art': 'No cats'}) == 200 and taken('/another/app') is None and taken('') == dict(build=True, look='Loud', notes={'art': 'No cats'}) and taken('') is None; gate.update(heard={}, answer=None)
+        options = [dict(palette, name=f'Tea {i}') for i in range(5)]
+        run('wf_2', [('plan', dict(verdict='build', promise='p', palettes=options))])
+        assert state()['brief']['palettes'] == options
+        gate['heard'][''] = time.time()
+        assert send() == 400 and all(send(paletteChoice=x) == 400 for x in [True, '2', 0, 6, 2.5, {}])
+        assert taken('') is None and send(paletteChoice=4, notes={'art':'Ink'}) == 200
+        assert taken('') == dict(build=True, look='Loud', paletteChoice=4, notes={'art':'Ink'})
+        assert send(build=False) == 200 and not taken('')['build']
+        gate.update(heard={}, answer=None)
         FRESH.write_text(json.dumps(dict(idea='a new idea', at=time.time() + 5))); assert state()['sections'] == [] and state()['idea'] == 'a new idea'; FRESH.unlink(); assert state()['sections']
         global DIR; DIR = '/another/app'; assert state()['sections'] == [] and state()['idea'] == 'app'; DIR = None; assert state()['sections'] and re.search(r'\[app folder: (/[^\]"\\]+)\]', 'x [app folder: /a/b-c] y')[1] == '/a/b-c'
         import hashlib; code = qr('exp://192.168.1.4:8081'); assert len(code) == 25 and hashlib.sha1(''.join(code).encode()).hexdigest()[:12] == '7017b0100812' and len(qr('x' * 78)) == 33 and review('/nowhere') is None  # this code was read back with the Mac's own QR reader
@@ -478,6 +515,10 @@ def test():
     assert save(dict(ours, Origin='https://evil.example'), key='easProjectId', value=good) == 403 and save(key='name', value='y') == 400 and save(key='easProjectId', value='x"y') == 400 and save(key='siteUrl', value='https://a.example') == 409
     assert save(key='easProjectId', value=good) == 200 and json.loads(brand.read_text()) == dict(easProjectId=good, name='x') and not re.fullmatch(FIELDS['siteUrl'], 'https://a.example/') and re.fullmatch(FIELDS['siteUrl'], 'https://a-b.vercel.app')
     print('PASS live screen')
+    from test_swarm import test as test_swarm
+    test_swarm()
+    from test_ticket_watch import test as test_ticket_watch
+    test_ticket_watch()
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['test']: test(); sys.exit()
