@@ -42,7 +42,7 @@ Each run checks the first two rows before any agent starts, and tells you what t
 2. It stops and asks: **Build it?** You also pick one of five looks.
 3. Seven agents build the app, its art, its website and its widgets. Two review it and one fixes what they found.
 4. You try it on your own phone in Expo Go and ask for changes.
-5. TestFlight, store text and store pictures come after that, one step at a time, and only when you ask.
+5. When you ask, Claude helps with TestFlight, store text and screenshots. The App Store readiness check flags blockers before upload.
 
 The app is made in a new folder on your Desktop. A live screen in your browser shows every agent at work.
 

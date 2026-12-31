@@ -114,7 +114,8 @@ export async function look(app, { full = false, tools = { run, opens } } = {}) {
   if (site) for (const page of ['support', 'privacy']) if (!(await tools.opens(`${site}/${page}`))) dead.push(`${site}/${page} doesn't open`);
   step('website', 'Website with support and privacy pages', 'you', site && !dead.length ? 'done' : 'todo', site ? dead.join('; ') : 'Publish the website and set siteUrl in brand.json');
 
-  step('page', 'Store page filled in', 'ask', 'unknown', 'Run "fastlane page" after the text, pictures and website are done. Nothing here can see whether it was run');
+  step('readiness', 'App Store readiness', 'claude', 'unknown', 'Use app-store-readiness to check the app, listing, screenshots and Apple draft without uploading. See the verdict and blockers in chat.');
+  step('page', 'Store page filled in', 'ask', 'unknown', 'Review the readiness findings first. Only run "fastlane page" for an explicitly requested full listing replacement. Verify the draft afterwards.');
   step('submit', 'Sent to App Review', 'you', 'unknown', 'First release: submit it in App Store Connect. Later ones: fastlane release notes:"..."');
 
   steps.sort((a, b) => (a.phase === 'setup' ? 0 : 1) - (b.phase === 'setup' ? 0 : 1)); // Stable, so each phase keeps its order.
@@ -134,7 +135,9 @@ function selftest() {
     put('brand.json', '{"identifier":"com.example.app"}');
     let report = await look(app);
     assert.equal(report.next, 'setup'); assert.equal(state(report, 'text'), 'todo');
-    assert.deepEqual(report.steps.map((s) => s.phase), [...Array(4).fill('setup'), ...Array(5).fill('release')]); assert.equal(state(report, 'build'), 'unknown');
+    assert.deepEqual(report.steps.map((s) => s.phase), [...Array(4).fill('setup'), ...Array(6).fill('release')]); assert.equal(state(report, 'build'), 'unknown');
+    assert.deepEqual(report.steps.slice(-4).map((s) => s.id), ['pictures', 'readiness', 'page', 'submit']);
+    assert.equal(state(report, 'readiness'), 'unknown');
     put('package.json', '{"dependencies":{"expo-widgets":"1"}}');
     const groups = (await look(app)).steps.find((s) => s.id === 'groups');
     assert.equal(groups.phase, 'setup'); assert.match(groups.detail, /group\.com\.example\.app, .*com\.example\.app\.ExpoWidgetsTarget/);
@@ -151,7 +154,7 @@ function selftest() {
       put('brand.json', '{"identifier":"com.example.app","easProjectId":"abc","siteUrl":"https://example.invalid"}');
       put('fastlane/metadata/en-US/subtitle.txt', 'Short'); put('fastlane/screenshots/en-US/1.png', '');
       report = await look(app, { full: true, tools: fake({ ok: true, out: 'Latest upload for live-version 1.0.0 is build: 4' }) });
-      assert.deepEqual(report.steps.filter((s) => s.state === 'todo'), []); assert.equal(report.next, 'page');
+      assert.deepEqual(report.steps.filter((s) => s.state === 'todo'), []); assert.equal(report.next, 'readiness');
       // Newer code than the build: real git, with a stand-in for Expo's answer.
       const latest = { ok: true, out: 'Latest upload for live-version 1.0.0 is build: 4' };
       git('init', '-q'); put('app.ts', 'one'); git('add', '-A'); git('commit', '-qm', 'one'); built = git('rev-parse', 'HEAD');

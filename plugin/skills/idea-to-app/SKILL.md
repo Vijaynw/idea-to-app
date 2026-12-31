@@ -69,7 +69,13 @@ Every app gets widgets: Home Screen and Lock Screen in every iPhone size that is
    - Once that build is on TestFlight, add the press-to-run Expo workflow for later builds: "Or press Run at Expo" in the `fastlane-app-updates` skill. It never starts by itself.
 9. **Store text.** Use `aso-specialist:aso-specialist`. Write it to `fastlane/metadata/en-US`: `subtitle.txt`, `keywords.txt`, `promotional_text.txt` and `description.txt`. Describe only what the app does today.
 10. **App Store pictures.** While the preview from step 7 is open, write `fastlane/captures/captions.txt`, ask the user for the matching iPhone screenshots with made-up data, run `fastlane shots` and look at each result.
-11. **Hand over.** Run `node "${CLAUDE_SKILL_DIR}/../fastlane-app-updates/scripts/pipeline.mjs" <dir> --full`. It only reads: it runs the app's checks, asks Expo who is signed in and asks Apple for the newest build. Say what works and what is untested, then go through its steps that are `todo` or `unknown`, in its order, by `who`. Say them as two lists, by `phase`: "setup" is done once for the app, "release" is what every version repeats (test in Expo Go, then deploy when the user asks):
+11. **App Store readiness.** Use `app-store-readiness` in `<dir>` before any store page upload. If the Skill tool cannot find it, read `${CLAUDE_SKILL_DIR}/../app-store-readiness/SKILL.md`. Prepare the app, listing and screenshots locally. For an audit, only report findings.
+   - Confirm the personal app and exact bundle ID before contacting Apple. Use the skill's read-only Fastlane Precheck on the editable iOS draft. Verify purchases separately when applicable. If access or the draft is missing, finish local checks and mark remote checks UNVERIFIED.
+   - Keep App Store Connect read-only. Never build, upload, submit or publish as part of readiness. After a separately requested draft update, verify the same draft and rerun Precheck.
+12. **Hand over.** Run `node "${CLAUDE_SKILL_DIR}/../fastlane-app-updates/scripts/pipeline.mjs" <dir> --full` after reading the scripts and hooks. Omit `--full` if the target or access is unclear. The full check runs the app's checks, asks Expo who is signed in and asks Apple for the newest build.
+   Lead with the verdict from step 11. Give PASS, FAIL or UNVERIFIED with evidence for each check. Separate local fixes from the verified draft version and state. Give the next action for each blocker. Never claim readiness with unresolved checks.
+
+   The checker cannot see the verdict in chat. Use step 11 for `readiness` and recheck affected items after changes. List the remaining `todo` and `unknown` steps in order, grouped by one-time setup and each release. Follow `who` for each step.
    - `claude`: do it now if it is part of this run (fastlane setup, store text, `fastlane shots`), then run the checker again.
    - `you`: only the user can. Give them the step's `detail`.
    - `ask`: never start it yourself. Tell the user the command and that you run it when they ask.
@@ -79,11 +85,11 @@ Every app gets widgets: Home Screen and Lock Screen in every iPhone size that is
    - Look at each in light, dark, tinted and clear, and at small in StandBy. Tap each one, and press its button with the app closed, then open the app and check that it counted once.
    - Say before that build that the widget is a second signed target with an App Group. expo-widgets declares both to Expo, and Expo may ask the user to sign in to Apple to set them up. If the build stops at the App Group or a provisioning profile, give the user Expo's message. Never repair it from this Mac.
 
-   The checker can't see two things, so add them: the user confirms the name, the icon and the price, and gives a public support email. The live screen shows the same steps without `--full`, so it can't see the TestFlight build.
+   Ask the user to confirm the name, icon and price and provide a public support email. The live screen shows the same steps without `--full`, so it can't see the TestFlight build.
 
 ## Who loads which skills
 
-Each agent loads the ones for its part. These come with this skill: app-idea-research, app-design-genre, app-habit-loops, expo-liquid-glass, apple-in-app-purchase and fastlane-app-updates. The rest are other people's plugins and optional: an agent that can't load one says so in its notes and works without it. Tell the user which were missing.
+Each agent loads the ones for its part. These come with this skill: app-idea-research, app-design-genre, app-habit-loops, expo-liquid-glass, apple-in-app-purchase, fastlane-app-updates and app-store-readiness. The rest are other people's plugins and optional: an agent that can't load one says so in its notes and works without it. Tell the user which were missing.
 
 | Agent | Skills |
 |---|---|
