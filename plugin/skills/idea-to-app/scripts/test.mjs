@@ -66,7 +66,7 @@ const checks = {
     for (const [kind, category] of [['ios', 'apps'], ['web', 'saas'], ['site', 'the category that fits']]) {
       const { calls } = await run('brief.js', { ...app, kind })
       const scout = calls.find((c) => c.label === 'web').prompt
-      for (const rule of ['framer.com/marketplace/templates/categories/', category, 'tabs_create', 'tabs_close', 'getComputedStyle', String.raw`/, 0\)$|transparent/`, 'Never press Buy']) assert.ok(scout.includes(rule), `${kind}: ${rule}`)
+      for (const rule of ['framer.com/marketplace/templates/categories/', category, 'tabs_create', 'tabs_close', 'preview_start', 'wait 5 seconds', 'getComputedStyle', String.raw`/, 0\)$|transparent/`, 'Never press Buy']) assert.ok(scout.includes(rule), `${kind}: ${rule}`)
       assert.ok(/colour schemes the website scout read from Framer/.test(calls.at(-1).prompt) && /never one template's exact set/.test(calls.at(-1).prompt), kind)
     }
   },
