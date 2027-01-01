@@ -130,3 +130,54 @@ for(const b of document.querySelectorAll('.line button'))b.onclick=async()=>{
   setTimeout(()=>b.textContent='Copy',2000)
 }
 plant(idea.value.trim());follow();wake()
+
+// The public walkthrough has no connection to the local dashboard.
+const ticketSteps=[
+  [$('ticket-title').textContent,$('ticket-note').textContent,'Plan the fix'],
+  ['Two independent changes','One developer can stream the export while another fetches the rows in pages. Review the split before either starts.','Approve plan'],
+  ['Two developers work in parallel','Each agent edits its own files in a separate Git worktree. Both patches are ready to combine.','Combine and test'],
+  ['The export passes its tests','The combined patch exports all 12,001 rows in the sample report. The test command finished with exit code 0.','Review changes'],
+  ['The reviewer approves the fix','The reviewer found no issues in the combined patch. The changes are ready, and nothing has been pushed.','Prepare to ship'],
+  ['Ship FIX-42?','In Ticket Watch, confirming would commit the fix, push the branch, open a Bitbucket pull request and update Jira.','Confirm sample PR'],
+  ['Pull request #42 opened','The sample ticket is now in Code Review. The pull request includes the fix, test results and a note on what caused the failure.','Replay demo']
+]
+let ticketStep=0
+const sampleMap=ticketMap()
+const sampleRoles=[
+  ['jira','Jira',0,'FIX-42 covers reports that stop at 10,000 rows.'],
+  ['plan','Planner',1,'Split the export and query into two independent tasks.'],
+  ['dev','Dev 1',2,'Stream rows into the CSV file as they arrive.'],
+  ['dev','Dev 2',2,'Fetch the report in pages until every row is returned.'],
+  ['merge','Combine',3,'Merge both patches in a separate Git worktree.'],
+  ['test','Tests',3,'Check that all 12,001 rows reach the exported file.'],
+  ['review','Review',4,'Inspect the combined patch and its test results.'],
+  ['pr','PR',5,'Open pull request #42 in Bitbucket and update Jira.']
+]
+function drawSample(index){
+  const items=sampleRoles.map(([kind,name,step,detail])=>{
+    const mode=step<index||step===index&&[3,4].includes(step)?'done':step>index?'pending':step===1||step===5?'turn':'working'
+    return {kind,name,detail,mode,status:{done:'Done',working:'Active',turn:'Awaiting approval',pending:'Waiting'}[mode]}
+  })
+  const map=sampleMap('FIX-42',items,$('ticket-map'))
+  if(!map.isConnected)$('ticket-views').append(map)
+}
+function showTicketStep(index){
+  ticketStep=index
+  const [title,note,button]=ticketSteps[index]
+  $('ticket-title').textContent=title
+  $('ticket-note').textContent=note
+  $('ticket-next').textContent=button
+  $('ticket-back').hidden=index===0
+  $('ticket-back').textContent=index===5?'Cancel':'Back'
+  if(!index)$('ticket-next').focus({preventScroll:true})
+  Array.from($('ticket-map').children).forEach((node,i)=>{
+    node.classList.toggle('passed',i<index)
+    if(i===index)node.setAttribute('aria-current','step')
+    else node.removeAttribute('aria-current')
+  })
+  $('ticket-map').lastElementChild.firstElementChild.textContent=index===6?'PR #42 opened':'Pull request'
+  drawSample(index)
+}
+drawSample(0)
+$('ticket-next').onclick=()=>showTicketStep((ticketStep+1)%ticketSteps.length)
+$('ticket-back').onclick=()=>showTicketStep(ticketStep-1)
